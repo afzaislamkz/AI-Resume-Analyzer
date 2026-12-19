@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Resume Analyzer</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img class="logo" src="{{ url_for('project_logo') }}" alt="AI Resume Analyzer logo">
+        <span class="brand-name">AI Resume Analyzer</span>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="dropdown">
+          <button id="presetBtn" class="chip-btn" type="button">
+            <i class="fa-solid fa-bolt"></i>
+            <span>Load sample</span>
+            <i class="fa-solid fa-chevron-down small"></i>
+          </button>
+          <div id="presetMenu" class="menu hidden">
+            <button type="button" data-preset="laravel">
+              <strong>Laravel Developer Intern</strong>
+              <span>PHP, Laravel, MySQL, REST API</span>
+            </button>
+            <button type="button" data-preset="frontend">
+              <strong>Frontend Developer</strong>
+              <span>HTML, CSS, JavaScript, React, Tailwind</span>
+            </button>
+            <button type="button" data-preset="data">
+              <strong>Data Analyst</strong>
+              <span>Python, SQL, Machine Learning</span>
+            </button>
+          </div>
+        </div>
+
+        <button id="clearAllBtn" class="chip-btn" type="button" title="Clear all inputs and results">
+          <i class="fa-solid fa-trash-can"></i>
+          <span>Clear all</span>
+        </button>
+        <button id="themeBtn" class="icon-btn" type="button" title="Switch theme">
+          <i class="fa-solid fa-moon"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero">
+    <span class="hero-badge"><i class="fa-solid fa-microchip"></i> Instant resume check</span>
+    <h1>Make your resume <span class="grad">stand out</span></h1>
+    <p class="subtitle">Upload or paste your resume, add a job description if you have one, and get a score, a skills check and clear tips to improve it.</p>
+  </section>
+
+  <main class="layout">
+
+    <!-- LEFT: inputs -->
+    <div class="column">
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">
+            <span class="step">1</span>
+            <h2>Your resume</h2>
+          </div>
+          <button id="clearResume" class="link-btn" type="button"><i class="fa-solid fa-rotate-left"></i> Clear</button>
+        </div>
+
+        <label for="file" id="dropzone" class="dropzone">
+          <span class="drop-icon"><i class="fa-solid fa-cloud-arrow-up"></i></span>
+          <span class="dropzone-title" id="fileName">Click to choose a file or drop it here</span>
+          <span class="hint" id="fileHint">PDF, DOCX or TXT, up to 5 MB</span>
+        </label>
+        <input type="file" id="file" accept=".pdf,.docx,.txt" hidden>
+
+        <div class="divider"><span>or paste text</span></div>
+
+        <textarea id="text" rows="6" placeholder="Paste your resume text here..."></textarea>
+        <div class="field-foot">
+          <span id="textCount">0 words · 0 characters</span>
+          <button id="sampleBtn" class="link-btn" type="button">Use sample resume</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">
+            <span class="step alt">2</span>
+            <h2>Job description <span class="hint">(optional)</span></h2>
+          </div>
+          <button id="clearJob" class="link-btn" type="button"><i class="fa-solid fa-rotate-left"></i> Clear</button>
+        </div>
+
+        <textarea id="job" rows="5" placeholder="Paste a job description to see how well you match and which skills are missing..."></textarea>
+        <div class="field-foot">
+          <span id="jobCount">0 words · 0 characters</span>
+          <span><i class="fa-solid fa-key"></i> Keyword matching</span>
+        </div>
+      </div>
+
+      <button id="analyzeBtn" class="btn" type="button">
+        <i class="fa-solid fa-magnifying-glass-chart"></i>
+        <span>Analyze Resume</span>
+      </button>
+      <p id="error" class="error"></p>
+    </div>
+
+    <!-- RIGHT: results -->
+    <div class="column">
+
+      <div id="emptyState" class="card panel-center">
+        <span class="big-icon"><i class="fa-solid fa-chart-pie"></i></span>
+        <h3>Ready when you are</h3>
+        <p class="muted">Add your resume on the left and press <strong>Analyze Resume</strong>. Your results will show up here.</p>
+        <div class="feature-grid">
+          <div class="feature"><i class="fa-solid fa-gauge-high"></i> Score</div>
+          <div class="feature"><i class="fa-solid fa-tags"></i> Skills</div>
+          <div class="feature"><i class="fa-solid fa-list-check"></i> Fix list</div>
+        </div>
+      </div>
+
+      <div id="loadingState" class="card panel-center hidden">
+        <div class="spinner"><i class="fa-solid fa-file-lines"></i></div>
+        <h3>Analyzing your resume...</h3>
+        <p id="scanStep" class="step-text">Reading your resume...</p>
+        <div class="progress"><div id="scanBar" class="progress-bar"></div></div>
+      </div>
+
+      <div id="resultsDashboard" class="hidden">
+
+        <div class="card score-card">
+          <div id="scoreRing" class="score">
+            <div class="score-inner">
+              <b id="scoreValue">0</b>
+              <span>out of 100</span>
+            </div>
+          </div>
+
+          <div class="verdict">
+            <span class="pill"><i class="fa-solid fa-circle-check"></i> <span id="scoreRating">Result</span></span>
+            <h3 id="verdictTitle">Your result</h3>
+            <p id="verdictText" class="muted"></p>
+            <div class="verdict-actions">
+              <button id="copyBtn" class="small-btn" type="button"><i class="fa-solid fa-copy"></i> Copy summary</button>
+              <button id="checklistBtn" class="small-btn outline" type="button"><i class="fa-solid fa-list-check"></i> Fix list</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="metrics">
+          <div class="metric">
+            <span>Sections</span>
+            <b id="metricSections">0/4</b>
+          </div>
+          <div class="metric">
+            <span>Skills found</span>
+            <b id="metricSkills">0</b>
+          </div>
+          <div class="metric">
+            <span>Job match</span>
+            <b id="metricMatch">-</b>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4><i class="fa-solid fa-circle-check"></i> Skills found (<span id="skillsCount">0</span>)</h4>
+          <div id="skillTags" class="tags"></div>
+
+          <h4><i class="fa-solid fa-table-list"></i> Sections found</h4>
+          <div id="sectionTags" class="tags"></div>
+
+          <h4>
+            <i class="fa-solid fa-triangle-exclamation"></i> Missing skills (<span id="missingCount">0</span>)
+            <span class="hint">click one to copy</span>
+          </h4>
+          <div id="missingTags" class="tags"></div>
+        </div>
+
+        <div id="checklistCard" class="card">
+          <h4><i class="fa-solid fa-wand-magic-sparkles"></i> How to improve</h4>
+          <div id="checklistItems" class="checklist"></div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">Your file is analyzed and deleted right away. Nothing is stored.</footer>
+
+  <div id="toast" class="toast">
+    <i class="fa-solid fa-circle-check"></i>
+    <span id="toastText"></span>
+  </div>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
